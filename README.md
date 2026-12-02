@@ -72,9 +72,27 @@ Sigmoid helped the small networks and hurt the 256-neuron one. None beats logist
 What the table says:
 
 - **More neurons helped, up to a point.** MLP PERSON F1 on unseen names went 0.746, 0.757, 0.868 for 16, 64, 256 neurons. All three score 1.000 on seen names, so the small networks memorize the training names.
-- **The simple linear model won.** It uses the same features as the MLPs and beats every neural option on unseen names. With 600 documents and word-shape features, extra capacity mostly adds memorization.
+- **The simple linear model won on the single-seed run.** With 5 seeds and early stopping on validation names, a ReLU MLP ties it (see below). With 600 documents, extra capacity mostly adds memorization unless something stops it.
 - **Pretrained spaCy has no ADDRESS label**, so its overall F1 is capped. Compare it on PERSON: 0.911 on seen names, 0.781 on unseen. Even a pretrained model does worse on rarer names.
 - **Untuned.** The MLPs use default settings with scikit-learn's early stopping on a validation split of seen names, which may favor memorization. A tuned MLP or a transformer could do better. This shows the baselines, not a ceiling.
+
+### ReLU, tuned (5 seeds, 256 hidden neurons)
+
+`python scripts/relu_tuning.py CONFIG`. Each seed changes the training documents and the network initialization. Test set is the same held-out-names set for every run. "Early stopping" picks the best epoch on validation names carved out of the training lists, never the test names.
+
+| Setup | Unseen-names F1 (mean, sd) | PERSON F1 (mean) |
+|---|---|---|
+| Logistic regression | 0.908 (0.016) | 0.879 |
+| ReLU MLP, default | 0.844 (0.014) | 0.808 |
+| ReLU MLP, L2 alpha 0.01 | 0.832 (0.014) | 0.792 |
+| ReLU MLP, L2 alpha 0.1 | 0.758 (0.012) | 0.695 |
+| **ReLU MLP, early stopping on validation names** | **0.922** (0.016) | **0.902** |
+| ReLU MLP, early stopping + alpha 0.01 | 0.784 (0.042) | 0.722 |
+
+- **Early stopping on held-out names fixed most of the memorization.** It lifted ReLU from 0.844 to 0.922 and ties the logistic regression (0.908). The 0.014 gap is about one standard deviation with 5 seeds, so call it a tie.
+- **L2 regularization alone hurt.** Stronger alpha lowered F1 each time.
+- **The earlier logistic-regression number (0.957) was a lucky seed.** Across 5 training sets it averages 0.908. Treat single-seed numbers in the tables above as optimistic.
+- The early-stopped MLP trained on fewer names (20 first, 20 last, 12 streets) because the rest were reserved for validation, and it still matched the baseline.
 
 ## What this does not show
 

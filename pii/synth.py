@@ -77,11 +77,16 @@ class _Builder:
 
 
 class Generator:
-    def __init__(self, seed: int, held_out: bool):
+    def __init__(self, seed: int, held_out: bool, split: str | None = None):
         self.rng = random.Random(seed)
         self.first = FIRST_TEST if held_out else FIRST_TRAIN
         self.last = LAST_TEST if held_out else LAST_TRAIN
         self.street = STREET_TEST if held_out else STREET_TRAIN
+        if split:  # carve a validation slice out of the TRAIN lists; never touches the held-out test lists
+            assert split in ("fit", "val") and not held_out
+            k = {"fit": slice(None, -5), "val": slice(-5, None)}[split]
+            ks = {"fit": slice(None, -3), "val": slice(-3, None)}[split]
+            self.first, self.last, self.street = self.first[k], self.last[k], self.street[ks]
 
     # --- value makers -------------------------------------------------
     def person(self):
@@ -181,6 +186,6 @@ class Generator:
         return Doc(text, spans)
 
 
-def make_docs(n: int, seed: int, held_out: bool = False) -> list[Doc]:
-    g = Generator(seed, held_out)
+def make_docs(n: int, seed: int, held_out: bool = False, split: str | None = None) -> list[Doc]:
+    g = Generator(seed, held_out, split)
     return [g.doc() for _ in range(n)]
