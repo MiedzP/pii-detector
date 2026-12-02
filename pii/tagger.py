@@ -56,13 +56,19 @@ class Tagger:
         self.clf = (LogisticRegression(max_iter=300, C=3.0) if model == "logreg"
                     else MLPClassifier(hidden_layer_sizes=(hidden,), activation=activation, alpha=alpha, max_iter=80, early_stopping=early_stopping, random_state=seed))
 
+    # Labels are encoded as ints: some scikit-learn versions fail on string labels with MLP early stopping.
+    _CLASSES = ["O", "PERSON", "ADDRESS"]
+
+    def _enc(self, y):
+        return [self._CLASSES.index(v) for v in y]
+
     def fit(self, docs):
         X, y = [], []
         for d in docs:
             toks = tokenize(d.text)
             X += [_feats(toks, i) for i in range(len(toks))]
             y += _labels(toks, d.spans)
-        self.clf.fit(self.vec.fit_transform(X), y)
+        self.clf.fit(self.vec.fit_transform(X), self._enc(y))
         return self
 
     def fit_early(self, docs, val_docs, max_epochs: int = 40, patience: int = 5):
@@ -84,11 +90,12 @@ class Tagger:
         Xv, yv = xy(val_docs)
         Xs = self.vec.fit_transform(X)
         Xvs = self.vec.transform(Xv)
-        classes = np.array(sorted(set(y) | set(yv)))
+        y, yv = self._enc(y), self._enc(yv)
+        classes = np.arange(len(self._CLASSES))
         best, best_clf, bad = -1.0, None, 0
         for _ in range(max_epochs):
             self.clf.partial_fit(Xs, y, classes=classes)
-            f = f1_score(yv, self.clf.predict(Xvs), labels=[c for c in classes if c != "O"], average="micro")
+            f = f1_score(yv, self.clf.predict(Xvs), labels=[c for c in classes if c != 0], average="micro")
             if f > best:
                 best, best_clf, bad = f, copy.deepcopy(self.clf), 0
             else:
@@ -102,7 +109,7 @@ class Tagger:
         toks = tokenize(text)
         if not toks:
             return []
-        labs = self.clf.predict(self.vec.transform([_feats(toks, i) for i in range(len(toks))]))
+        labs = [self._CLASSES[k] for k in self.clf.predict(self.vec.transform([_feats(toks, i) for i in range(len(toks))]))]
         spans, cur = [], None
         for (w, a, z), lab in zip(toks, labs):
             if lab == "O":
