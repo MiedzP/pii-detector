@@ -59,6 +59,16 @@ Same training docs (600) and same test sets for every row. Scoring is exact span
 | spaCy `en_core_web_sm`, pretrained | 0.776 | 0.680 (0.652-0.705) | 0.781 | no training |
 | spaCy blank pipeline, trained on the same docs | 1.000 | 0.907 (0.892-0.921) | 0.887 | 26 s |
 
+Activation sweep (`python scripts/activation_sweep.py`), unseen-names F1 on PERSON + ADDRESS:
+
+| Hidden neurons | ReLU | Sigmoid | Tanh |
+|---|---|---|---|
+| 16 | 0.799 | 0.877 | 0.767 |
+| 64 | 0.810 | 0.894 | 0.848 |
+| 256 | 0.893 | 0.836 | 0.869 |
+
+Sigmoid helped the small networks and hurt the 256-neuron one. None beats logistic regression (0.957). One training seed per cell; the CIs only capture test-set sampling, not training randomness, so treat gaps under about 0.03 as noise.
+
 What the table says:
 
 - **More neurons helped, up to a point.** MLP PERSON F1 on unseen names went 0.746, 0.757, 0.868 for 16, 64, 256 neurons. All three score 1.000 on seen names, so the small networks memorize the training names.

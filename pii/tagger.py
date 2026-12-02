@@ -49,12 +49,12 @@ def _labels(toks, spans):
 
 
 class Tagger:
-    def __init__(self, model: str = "logreg", hidden: int = 64, seed: int = 0):
+    def __init__(self, model: str = "logreg", hidden: int = 64, seed: int = 0, activation: str = "relu"):
         """model: 'logreg' (default) or 'mlp' (one hidden layer of `hidden` neurons)."""
         assert model in ("logreg", "mlp")
         self.vec = DictVectorizer()
         self.clf = (LogisticRegression(max_iter=300, C=3.0) if model == "logreg"
-                    else MLPClassifier(hidden_layer_sizes=(hidden,), max_iter=80, early_stopping=True, random_state=seed))
+                    else MLPClassifier(hidden_layer_sizes=(hidden,), activation=activation, max_iter=80, early_stopping=True, random_state=seed))
 
     def fit(self, docs):
         X, y = [], []
