@@ -39,6 +39,8 @@ def main():
     r.add_argument("--train", type=int, default=600)
     r.add_argument("--test", type=int, default=400)
     r.set_defaults(fn=run)
+    c = sub.add_parser("compare", help="compare learned detectors (needs spaCy; see requirements-nlp.txt)")
+    c.set_defaults(fn=lambda a: __import__("pii.compare", fromlist=["main"]).main())
     d = sub.add_parser("redact", help="redact one string")
     d.add_argument("text")
     d.add_argument("--train", type=int, default=600)

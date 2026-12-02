@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from sklearn.feature_extraction import DictVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 
 _TOK = re.compile(r"\w+(?:[-']\w+)*|[^\w\s]")
 TAGGED = ("PERSON", "ADDRESS")
@@ -48,9 +49,12 @@ def _labels(toks, spans):
 
 
 class Tagger:
-    def __init__(self):
+    def __init__(self, model: str = "logreg", hidden: int = 64, seed: int = 0):
+        """model: 'logreg' (default) or 'mlp' (one hidden layer of `hidden` neurons)."""
+        assert model in ("logreg", "mlp")
         self.vec = DictVectorizer()
-        self.clf = LogisticRegression(max_iter=300, C=3.0)
+        self.clf = (LogisticRegression(max_iter=300, C=3.0) if model == "logreg"
+                    else MLPClassifier(hidden_layer_sizes=(hidden,), max_iter=80, early_stopping=True, random_state=seed))
 
     def fit(self, docs):
         X, y = [], []

@@ -7,7 +7,8 @@ Detects personal data in free text with two parts: regex rules with validators (
 ```
 python -m pii run                  # train + evaluate (about 10 seconds)
 python -m pii redact "text ..."    # redact one string
-pytest -q                          # 13 tests
+python -m pii compare              # logreg vs MLP vs spaCy (pip install -r requirements-nlp.txt)
+pytest -q                          # 15 tests
 docker build -t pii-detector . && docker run --rm pii-detector run
 ```
 
@@ -45,6 +46,26 @@ Two readings worth keeping:
 - **The two parts need each other.** Neither alone passes F1 0.67; together 0.954. The combined result beats both in a test.
 - **SSN precision is 0.505, and that is the real finding.** SSN-shaped part numbers (`123-45-6789`) match the rule and no validator can tell them apart. A real system needs context cues or a downstream check. A test pins this limitation.
 
+## Which learned model? (PERSON + ADDRESS only)
+
+Same training docs (600) and same test sets for every row. Scoring is exact span plus type, with bootstrap CIs. One run, one seed.
+
+| Model | Seen-names F1 | **Unseen-names F1** (95% CI) | PERSON F1 (unseen) | Fit time |
+|---|---|---|---|---|
+| Logistic regression (default) | 1.000 | **0.957** (0.945-0.968) | 0.944 | 1 s |
+| MLP, 16 hidden neurons | 1.000 | 0.799 (0.774-0.822) | 0.746 | 5 s |
+| MLP, 64 hidden neurons | 1.000 | 0.810 (0.786-0.833) | 0.757 | 14 s |
+| MLP, 256 hidden neurons | 1.000 | 0.893 (0.874-0.911) | 0.868 | 58 s |
+| spaCy `en_core_web_sm`, pretrained | 0.776 | 0.680 (0.652-0.705) | 0.781 | no training |
+| spaCy blank pipeline, trained on the same docs | 1.000 | 0.907 (0.892-0.921) | 0.887 | 26 s |
+
+What the table says:
+
+- **More neurons helped, up to a point.** MLP PERSON F1 on unseen names went 0.746, 0.757, 0.868 for 16, 64, 256 neurons. All three score 1.000 on seen names, so the small networks memorize the training names.
+- **The simple linear model won.** It uses the same features as the MLPs and beats every neural option on unseen names. With 600 documents and word-shape features, extra capacity mostly adds memorization.
+- **Pretrained spaCy has no ADDRESS label**, so its overall F1 is capped. Compare it on PERSON: 0.911 on seen names, 0.781 on unseen. Even a pretrained model does worse on rarer names.
+- **Untuned.** The MLPs use default settings with scikit-learn's early stopping on a validation split of seen names, which may favor memorization. A tuned MLP or a transformer could do better. This shows the baselines, not a ceiling.
+
 ## What this does not show
 
 - **Templates are easy.** ADDRESS and DOB hit 1.000 because the synthetic sentences are regular. Do not read that as real-world accuracy. Ad-hoc text can miss: `python -m pii redact "... lives at 88 Juniper Lane, call ..."` tags `88 Juniper` and leaves `Lane` out.
@@ -55,6 +76,6 @@ Two readings worth keeping:
 
 ## Next
 
-- Add a spaCy or transformer NER as a third detector and compare on the same sets.
+- Try a transformer NER and tune the MLP (regularization, early stopping on held-out names).
 - Evaluate on a public de-identification corpus with real labels.
 - Add a regression test that pins the combined F1 range.

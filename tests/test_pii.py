@@ -78,3 +78,15 @@ def test_tagger_finds_unseen_names(tagger):
     docs = make_docs(150, seed=3, held_out=True)
     s = score(Detector(tagger, "tagger"), docs, types=["PERSON"], n_boot=50)
     assert s["recall"] > 0.8
+
+
+def test_mlp_tagger_trains_and_predicts():
+    t = Tagger("mlp", hidden=8).fit(make_docs(60, seed=1))
+    assert isinstance(t.predict("Thanks, James Smith."), list)
+
+
+def test_spacy_trained_smoke():
+    pytest.importorskip("spacy")
+    from pii.spacy_ner import SpacyTrained
+    m = SpacyTrained(epochs=1).fit(make_docs(30, seed=1))
+    assert isinstance(m.predict("Thanks, James Smith."), list)
